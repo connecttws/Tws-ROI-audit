@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { SimulatorHeader, SimulatorStep } from "@/components/SimulatorHeader";
 import { Step1BusinessProfile } from "@/components/Step1BusinessProfile";
 import { Step2InputsBuilder } from "@/components/Step2InputsBuilder";
 import { Step3ResultsReport } from "@/components/Step3ResultsReport";
+import {
+  AdminRecordsModal,
+  SavedSimulationItem,
+} from "@/components/AdminRecordsModal";
 import {
   SimulatorInputs,
   VerticalId,
@@ -22,6 +26,17 @@ export default function ClientRoiSimulatorPage() {
   const [step1UnlockedCard, setStep1UnlockedCard] = useState<1 | 2>(1);
   const [step2UnlockedCard, setStep2UnlockedCard] = useState<1 | 2 | 3>(1);
 
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedCreatedAt, setSavedCreatedAt] = useState<string | undefined>(
+    undefined
+  );
+  const [saveStatus, setSaveStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+
+  const saveRequestRef = useRef(0);
+
   const results = useMemo(() => calculateSimulation(inputs), [inputs]);
 
   const scrollToTop = () => {
@@ -34,6 +49,51 @@ export default function ClientRoiSimulatorPage() {
     setCurrentStep(step);
     setMaxVisitedStep((prev) => (step > prev ? step : prev));
     scrollToTop();
+  };
+
+  const persistSimulation = async (
+    nextInputs: SimulatorInputs,
+    existingId: string | null
+  ) => {
+    const reqId = ++saveRequestRef.current;
+    setSaveStatus("saving");
+    try {
+      const endpoint = existingId
+        ? `/api/simulations/${existingId}`
+        : "/api/simulations";
+      const method = existingId ? "PATCH" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inputs: nextInputs }),
+      });
+
+      const data = (await res.json()) as {
+        success?: boolean;
+        id?: string;
+        simulation?: { createdAt?: string };
+      };
+
+      if (reqId !== saveRequestRef.current) return;
+
+      if (!res.ok || !data.success) {
+        setSaveStatus("error");
+        return;
+      }
+
+      if (data.id) {
+        setSavedId(data.id);
+      }
+      if (data.simulation?.createdAt) {
+        setSavedCreatedAt(data.simulation.createdAt);
+      }
+      setSaveStatus("saved");
+    } catch {
+      if (reqId === saveRequestRef.current) {
+        setSaveStatus("error");
+      }
+    }
   };
 
   const handleSelectVertical = (verticalId: VerticalId) => {
@@ -68,11 +128,37 @@ export default function ClientRoiSimulatorPage() {
     setMaxVisitedStep(1);
     setStep1UnlockedCard(1);
     setStep2UnlockedCard(1);
+    setSavedId(null);
+    setSavedCreatedAt(undefined);
+    setSaveStatus("idle");
     scrollToTop();
   };
 
   const handleUpdateInputs = (patch: Partial<SimulatorInputs>) => {
-    setInputs((prev) => ({ ...prev, ...patch }));
+    const nextInputs = { ...inputs, ...patch };
+    setInputs(nextInputs);
+
+    if (currentStep === 3 && savedId) {
+      void persistSimulation(nextInputs, savedId);
+    }
+  };
+
+  const handleGenerateReport = () => {
+    goToStep(3);
+    void persistSimulation(inputs, savedId);
+  };
+
+  const handleLoadSavedSimulation = (record: SavedSimulationItem) => {
+    setInputs(record.inputs);
+    setSavedId(record.id);
+    setSavedCreatedAt(record.createdAt);
+    setSaveStatus("saved");
+    setStep1UnlockedCard(2);
+    setStep2UnlockedCard(3);
+    setMaxVisitedStep(3);
+    setCurrentStep(3);
+    setIsAdminModalOpen(false);
+    scrollToTop();
   };
 
   return (
@@ -82,6 +168,7 @@ export default function ClientRoiSimulatorPage() {
         maxVisitedStep={maxVisitedStep}
         onSelectStep={goToStep}
         onStartOver={handleStartOver}
+        onLogoDoubleClick={() => setIsAdminModalOpen(true)}
         clientName={inputs.clientName}
       />
 
@@ -111,7 +198,7 @@ export default function ClientRoiSimulatorPage() {
             onUpdateInputs={handleUpdateInputs}
             onResetToPreset={handleResetToPreset}
             onBack={() => goToStep(1)}
-            onContinue={() => goToStep(3)}
+            onContinue={handleGenerateReport}
           />
         )}
 
@@ -119,12 +206,21 @@ export default function ClientRoiSimulatorPage() {
           <Step3ResultsReport
             inputs={inputs}
             results={results}
+            saveStatus={saveStatus}
+            savedCreatedAt={savedCreatedAt}
             onUpdateInputs={handleUpdateInputs}
             onBackToInputs={() => goToStep(2)}
             onStartOver={handleStartOver}
           />
         )}
       </main>
+
+      {isAdminModalOpen && (
+        <AdminRecordsModal
+          onClose={() => setIsAdminModalOpen(false)}
+          onSelectSimulation={handleLoadSavedSimulation}
+        />
+      )}
     </div>
   );
 }

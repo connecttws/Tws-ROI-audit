@@ -1,0 +1,57 @@
+// Prisma schema for TWS Client ROI Simulator
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["tws_roi_calculator"]
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+model RoiSimulation {
+  id                 String   @id @default(cuid())
+
+  // Client & Campaign Profile
+  clientName         String   @default("") @map("client_name") @db.VarChar(255)
+  verticalId         String   @map("vertical_id") @db.VarChar(50)
+  verticalName       String   @map("vertical_name") @db.VarChar(100)
+  durationMonths     Int      @map("duration_months")
+
+  // Business & Investment Inputs
+  ltv                Int
+  monthlyAdBudget    Int      @map("monthly_ad_budget")
+  month1Fee          Int      @map("month1_fee")
+  applyRenewal       Boolean  @default(true) @map("apply_renewal")
+  cpl                Int
+  closingRate        Float    @map("closing_rate")
+  scenarioMultiplier Float    @map("scenario_multiplier")
+
+  // Computed KPI Outputs
+  totalAdSpend       Int      @map("total_ad_spend")
+  totalTwsFee        Int      @map("total_tws_fee")
+  totalOutlay        Int      @map("total_outlay")
+  displayLeads       Int      @map("display_leads")
+  displayCustomers   String   @map("display_customers") @db.VarChar(50)
+  grossRevenue       Int      @map("gross_revenue")
+  netSurplus         Int      @map("net_surplus")
+  adRoas             String   @map("ad_roas") @db.VarChar(30)
+  mer                String   @db.VarChar(30)
+
+  // Full Structured Snapshots
+  inputsJson         Json     @map("inputs_json")
+  resultsJson        Json     @map("results_json")
+
+  // Timestamps
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("simulations")
+  @@schema("tws_roi_calculator")
+  @@index([clientName])
+  @@index([verticalId])
+  @@index([createdAt])
+}

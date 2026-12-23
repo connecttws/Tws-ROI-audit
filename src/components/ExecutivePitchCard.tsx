@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, FileText, MessageSquare, Printer } from "lucide-react";
+import { Check, Copy, Download, FileText, Loader2, MessageSquare, Printer } from "lucide-react";
 import {
   SimulatorInputs,
   SimulatorResults,
@@ -10,17 +10,21 @@ import {
   formatIndianNumber,
   getVerticalPreset,
 } from "@/lib/roi-model";
+import { downloadSimulationReport } from "@/lib/report-download";
 
 interface ExecutivePitchCardProps {
   inputs: SimulatorInputs;
   results: SimulatorResults;
+  createdAt?: string;
 }
 
 export function ExecutivePitchCard({
   inputs,
   results,
+  createdAt,
 }: ExecutivePitchCardProps) {
   const [showCopiedToast, setShowCopiedToast] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const preset = getVerticalPreset(inputs.verticalId);
   const durationPhrase =
@@ -205,6 +209,27 @@ export function ExecutivePitchCard({
             >
               <MessageSquare className="w-4 h-4 fill-slate-950" />
               <span>Share on WhatsApp</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isDownloadingPdf}
+              onClick={async () => {
+                setIsDownloadingPdf(true);
+                try {
+                  await downloadSimulationReport(inputs, createdAt);
+                } finally {
+                  setIsDownloadingPdf(false);
+                }
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-70 text-slate-900 border border-slate-200 text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              {isDownloadingPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              <span>{isDownloadingPdf ? "Generating PDF..." : "Download PDF"}</span>
             </button>
 
             <button

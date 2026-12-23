@@ -10,6 +10,7 @@ interface SimulatorHeaderProps {
   maxVisitedStep: SimulatorStep;
   onSelectStep: (step: SimulatorStep) => void;
   onStartOver: () => void;
+  onLogoDoubleClick: () => void;
   clientName: string;
 }
 
@@ -24,6 +25,7 @@ export function SimulatorHeader({
   maxVisitedStep,
   onSelectStep,
   onStartOver,
+  onLogoDoubleClick,
   clientName,
 }: SimulatorHeaderProps) {
   return (
@@ -34,9 +36,9 @@ export function SimulatorHeader({
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => onSelectStep(1)}
-              className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900 border border-emerald-400/30 flex items-center justify-center font-display font-extrabold text-white text-xs tracking-wider shadow-sm shrink-0 cursor-pointer hover:brightness-110 transition"
-              title="Back to Step 1"
+              onDoubleClick={onLogoDoubleClick}
+              className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900 border border-emerald-400/30 flex items-center justify-center font-display font-extrabold text-white text-xs tracking-wider shadow-sm shrink-0 cursor-pointer hover:brightness-110 transition select-none"
+              title="TWS Client ROI Simulator"
             >
               TWS
             </button>
